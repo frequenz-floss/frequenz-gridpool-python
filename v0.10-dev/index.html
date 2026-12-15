@@ -1048,7 +1048,8 @@ area is just <code>delivery_area.code = "..."</code>. EIC codes are checked for 
 check character, not registration with an EIC issuing office; other code types
 are taken as given. One code is bound to a single code type across a document.</p>
 <p>Validity periods are half-open: the start is inclusive, the end exclusive, and
-an omitted bound is open. Bounds and query instants must include a UTC offset.</p>
+an omitted bound is open. Bounds and query instants must have a fixed UTC
+offset, such as <code>Z</code> or <code>+01:00</code>.</p>
 <p>Load one or more files and query the merged document with:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timezone</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
