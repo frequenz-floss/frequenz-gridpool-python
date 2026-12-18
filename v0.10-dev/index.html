@@ -1119,7 +1119,8 @@ Assets API and print them as dotted-key TOML to stdout:</p>
 </span></code></pre></div>
 <p>This command emits only microgrid entries. Topology relations, including their
 delivery-area codes, and market-location entries from input files are not
-included in its stdout output.</p>
+included in its stdout output. A warning names the market locations whose assets
+are left out.</p>
 <p>You can layer existing microgrid config files with the Assets API by precedence
 (<code>--default</code> &lt; Assets API &lt; <code>--override</code>). Values from a <code>--default</code> file are
 overridden by the API, while a <code>--override</code> file keeps its own values and the
