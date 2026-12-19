@@ -8,6 +8,8 @@
 
 <!-- Here goes notes on how to upgrade from previous versions, including deprecations and what they should be replaced with -->
 
+- `AssetsConfig.rated_bounds(at=...)` counts assets under a market location only if its relation to the microgrid applies at `at`. It returns zero bounds instead of `None` if a type has assets but none counts at `at`. `at` is now optional: leave it out to sum all assets.
+
 ## New Features
 
 <!-- Here goes the main new features and examples or instructions on how to use them -->

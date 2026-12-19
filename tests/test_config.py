@@ -541,12 +541,15 @@ def test_rated_bounds_installation_period_ends() -> None:
 
 
 def test_rated_bounds_ctype_without_installed_assets() -> None:
-    """A component type whose assets are all removed makes the result unknown."""
+    """A component type whose assets are all removed has zero bounds."""
     assets = _assets(
         ctype={"pv": {"meter": [1]}},
         pv={"old": {"rated_power": 100, "end_time": _AT}},
     )
-    assert assets.rated_bounds("pv", at=_AT, microgrid_id=1) is None
+    assert assets.rated_bounds("pv", at=_AT, microgrid_id=1) == Bounds(
+        lower=0.0, upper=0.0
+    )
+    assert assets.rated_bounds("pv", microgrid_id=1) == Bounds(lower=-100.0, upper=0.0)
 
 
 def test_rated_bounds_repeated_type() -> None:

@@ -178,8 +178,8 @@ class AssetsConfig:
         self,
         asset_types: AssetType | Iterable[AssetType],
         *,
-        at: datetime,
         microgrid_id: int,
+        at: datetime | None = None,
         metric: Metric = Metric.AC_POWER_ACTIVE,
     ) -> Bounds | None:
         """Get the summed rated bounds of a microgrid's assets of the given types.
@@ -188,42 +188,42 @@ class AssetsConfig:
 
         Bounds follow the passive sign convention: consumption is positive. PV
         and wind span `[-rated, 0]`, batteries `[-rated, rated]`. Wind
-        ratings count once per turbine. Only assets installed at `at` count,
-        and each type counts once. Wind has no component type, so a missing wind
-        entry counts as zero.
+        ratings count once per turbine, and each type counts once. Wind has no
+        component type, so a missing wind entry counts as zero.
 
         Args:
             asset_types: The asset type or types to sum over.
-            at: The instant the assets must be installed at.
             microgrid_id: The microgrid whose assets to sum.
+            at: Instant the assets must count at, see `assets()`, or `None` to
+                sum all of them.
             metric: The rated metric; only `AC_POWER_ACTIVE` is supported.
 
         Returns:
-            The summed bounds, zero if no such asset is installed, or `None`
-                if the microgrid is unknown, an installed asset has no rating
-                or a rating of zero, or a type has a `ctype` entry but no asset
-                installed at `at`.
+            The summed bounds, zero if no asset counts, or `None` if the
+                microgrid is unknown, an asset that counts has no rating or a
+                rating of zero, or a type has a `ctype` entry but no assets at
+                all.
 
         Raises:
             ValueError: If `metric` is not supported.
         """
         if metric != Metric.AC_POWER_ACTIVE:
             raise ValueError(f"Unsupported metric: {metric.name}")
-        _require_fixed_offset(at, "Instant")
+        if at is not None:
+            _require_fixed_offset(at, "Instant")
         microgrid = self.microgrids.get(microgrid_id)
         if microgrid is None:
             return None
         types = {asset_types} if isinstance(asset_types, str) else set(asset_types)
         lower = upper = 0.0
         for asset_type in types:
-            installed = [
-                asset
-                for asset in self.assets(asset_type, microgrid_id=microgrid_id)
-                if asset.is_installed(at)
-            ]
-            if not installed and asset_type in microgrid.ctype:
+            # The site has this type but no ratings for it: zero would claim that it
+            # has no power, when the power is unknown.
+            if asset_type in microgrid.ctype and not self.assets(
+                asset_type, microgrid_id=microgrid_id
+            ):
                 return None
-            for asset in installed:
+            for asset in self.assets(asset_type, microgrid_id=microgrid_id, at=at):
                 if not asset.rated_power:
                     return None
                 rated = asset.rated_power

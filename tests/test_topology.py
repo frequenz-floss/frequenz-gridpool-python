@@ -899,7 +899,7 @@ def test_market_location_has_assets(asset_type: str) -> None:
 
 
 def test_microgrid_assets_include_market_locations() -> None:
-    """Assets count for the microgrid, also before their location is traded."""
+    """Assets under a location count, with `at` only while its relation applies."""
     config = _load(
         microgrids={"1": {"microgrid_id": 1, "pv": {"1": {"rated_power": 100.0}}}},
         market_locations={
@@ -927,8 +927,9 @@ def test_microgrid_assets_include_market_locations() -> None:
     ]
     assert config.assets("wind", microgrid_id=1) == []
     assert config.assets("pv", microgrid_id=3) == []
+    assert config.rated_bounds("pv", microgrid_id=1) == Bounds(lower=-700.0, upper=0.0)
     assert config.rated_bounds("pv", at=_dt(2026, 1, 1), microgrid_id=1) == Bounds(
-        lower=-700.0, upper=0.0
+        lower=-300.0, upper=0.0
     )
 
 
