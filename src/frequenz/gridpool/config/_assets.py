@@ -141,17 +141,23 @@ class AssetsConfig:
                 )
 
     def assets(
-        self, asset_type: AssetType, *, microgrid_id: int
+        self,
+        asset_type: AssetType,
+        *,
+        microgrid_id: int,
+        at: datetime | None = None,
     ) -> list[PVConfig | WindConfig | BatteryConfig]:
         """Get a microgrid's assets of one type.
 
         They are the entries filed under the microgrid and those filed under the
-        market locations related to it. Relation periods are ignored: they say
-        when a location is traded, not when its assets are installed.
+        market locations related to it.
 
         Args:
             asset_type: The asset type.
             microgrid_id: The microgrid whose assets to get.
+            at: Instant the assets must be installed at, and the relation of
+                their market location, if any, must apply at; `None` to ignore
+                both.
 
         Returns:
             The entries, empty if there are none.
@@ -160,11 +166,13 @@ class AssetsConfig:
         microgrid = self.microgrids.get(microgrid_id)
         if microgrid is not None:
             assets.extend(microgrid.assets(asset_type).values())
-        for mlid in self.find_market_locations(microgrid_id=microgrid_id):
+        for mlid in self.find_market_locations(microgrid_id=microgrid_id, at=at):
             location = self.market_locations.get(mlid)
             if location is not None:
                 assets.extend(location.assets(asset_type).values())
-        return assets
+        if at is None:
+            return assets
+        return [asset for asset in assets if asset.is_installed(at)]
 
     def rated_bounds(
         self,
