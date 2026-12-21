@@ -439,6 +439,13 @@ def test_assets() -> None:
     assert not microgrid.assets("battery")
 
 
+@pytest.mark.parametrize("time", _NOT_FIXED)
+def test_assets_instant_not_fixed(time: datetime) -> None:
+    """An instant without a fixed UTC offset is rejected, also without assets."""
+    with pytest.raises(ValueError, match="Instant must have a fixed"):
+        _assets().assets("pv", microgrid_id=1, at=time)
+
+
 def test_rated_bounds_unknown_microgrid() -> None:
     """An unknown microgrid has no known rating."""
     assert _assets().rated_bounds("pv", at=_AT, microgrid_id=2) is None
