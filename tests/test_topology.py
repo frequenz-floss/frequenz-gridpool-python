@@ -899,7 +899,7 @@ def test_market_location_has_assets(asset_type: str) -> None:
 
 
 def test_microgrid_assets_include_market_locations() -> None:
-    """Assets count for the microgrid, also before their location is traded."""
+    """Assets under a location count, with `at` only while its relation applies."""
     config = _load(
         microgrids={"1": {"microgrid_id": 1, "pv": {"1": {"rated_power": 100.0}}}},
         market_locations={
@@ -927,9 +927,54 @@ def test_microgrid_assets_include_market_locations() -> None:
     ]
     assert config.assets("wind", microgrid_id=1) == []
     assert config.assets("pv", microgrid_id=3) == []
+    assert config.rated_bounds("pv", microgrid_id=1) == Bounds(lower=-700.0, upper=0.0)
     assert config.rated_bounds("pv", at=_dt(2026, 1, 1), microgrid_id=1) == Bounds(
-        lower=-700.0, upper=0.0
+        lower=-300.0, upper=0.0
     )
+
+
+@pytest.mark.parametrize(
+    "at, expected",
+    [
+        (None, [1.0, 2.0, 4.0, 8.0]),
+        (_dt(2025, 12, 31), [1.0, 2.0]),
+        (_dt(2026, 1, 1), [1.0, 2.0, 4.0]),
+        (_dt(2026, 7, 1), [1.0, 2.0, 4.0, 8.0]),
+        (_dt(2027, 1, 1), [1.0, 2.0]),
+    ],
+)
+def test_microgrid_assets_at(at: datetime | None, expected: list[float]) -> None:
+    """An asset must be installed and its location's relation must apply."""
+    config = _load(
+        microgrids={"1": {"microgrid_id": 1, "pv": {"1": {"rated_power": 1.0}}}},
+        market_locations={
+            "111": {"id": "111", "pv": {"1": {"rated_power": 2.0}}},
+            "222": {
+                "id": "222",
+                "pv": {
+                    "1": {"rated_power": 4.0},
+                    "2": {"rated_power": 8.0, "start_time": "2026-07-01T00:00:00Z"},
+                },
+            },
+        },
+        **_relations(
+            {"microgrid_id": 1, "market_location_id": "111"},
+            {
+                "microgrid_id": 1,
+                "market_location_id": "222",
+                "validity": {
+                    "year": {
+                        "start": "2026-01-01T00:00:00Z",
+                        "end": "2027-01-01T00:00:00Z",
+                    }
+                },
+            },
+        ),
+    )
+
+    assets = config.assets("pv", microgrid_id=1, at=at)
+
+    assert [asset.rated_power for asset in assets] == expected
 
 
 def test_market_location_assets_need_one_microgrid_at_most() -> None:

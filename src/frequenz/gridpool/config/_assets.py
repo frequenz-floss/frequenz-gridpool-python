@@ -141,17 +141,23 @@ class AssetsConfig:
                 )
 
     def assets(
-        self, asset_type: AssetType, *, microgrid_id: int
+        self,
+        asset_type: AssetType,
+        *,
+        microgrid_id: int,
+        at: datetime | None = None,
     ) -> list[PVConfig | WindConfig | BatteryConfig]:
         """Get a microgrid's assets of one type.
 
         They are the entries filed under the microgrid and those filed under the
-        market locations related to it. Relation periods are ignored: they say
-        when a location is traded, not when its assets are installed.
+        market locations related to it.
 
         Args:
             asset_type: The asset type.
             microgrid_id: The microgrid whose assets to get.
+            at: Instant the assets must be installed at, and the relation of
+                their market location, if any, must apply at; `None` to ignore
+                both.
 
         Returns:
             The entries, empty if there are none.
@@ -160,18 +166,20 @@ class AssetsConfig:
         microgrid = self.microgrids.get(microgrid_id)
         if microgrid is not None:
             assets.extend(microgrid.assets(asset_type).values())
-        for mlid in self.find_market_locations(microgrid_id=microgrid_id):
+        for mlid in self.find_market_locations(microgrid_id=microgrid_id, at=at):
             location = self.market_locations.get(mlid)
             if location is not None:
                 assets.extend(location.assets(asset_type).values())
-        return assets
+        if at is None:
+            return assets
+        return [asset for asset in assets if asset.is_installed(at)]
 
     def rated_bounds(
         self,
         asset_types: AssetType | Iterable[AssetType],
         *,
-        at: datetime,
         microgrid_id: int,
+        at: datetime | None = None,
         metric: Metric = Metric.AC_POWER_ACTIVE,
     ) -> Bounds | None:
         """Get the summed rated bounds of a microgrid's assets of the given types.
@@ -180,42 +188,42 @@ class AssetsConfig:
 
         Bounds follow the passive sign convention: consumption is positive. PV
         and wind span `[-rated, 0]`, batteries `[-rated, rated]`. Wind
-        ratings count once per turbine. Only assets installed at `at` count,
-        and each type counts once. Wind has no component type, so a missing wind
-        entry counts as zero.
+        ratings count once per turbine, and each type counts once. Wind has no
+        component type, so a missing wind entry counts as zero.
 
         Args:
             asset_types: The asset type or types to sum over.
-            at: The instant the assets must be installed at.
             microgrid_id: The microgrid whose assets to sum.
+            at: Instant the assets must count at, see `assets()`, or `None` to
+                sum all of them.
             metric: The rated metric; only `AC_POWER_ACTIVE` is supported.
 
         Returns:
-            The summed bounds, zero if no such asset is installed, or `None`
-                if the microgrid is unknown, an installed asset has no rating
-                or a rating of zero, or a type has a `ctype` entry but no asset
-                installed at `at`.
+            The summed bounds, zero if no asset counts, or `None` if the
+                microgrid is unknown, an asset that counts has no rating or a
+                rating of zero, or a type has a `ctype` entry but no assets at
+                all.
 
         Raises:
             ValueError: If `metric` is not supported.
         """
         if metric != Metric.AC_POWER_ACTIVE:
             raise ValueError(f"Unsupported metric: {metric.name}")
-        _require_fixed_offset(at, "Instant")
+        if at is not None:
+            _require_fixed_offset(at, "Instant")
         microgrid = self.microgrids.get(microgrid_id)
         if microgrid is None:
             return None
         types = {asset_types} if isinstance(asset_types, str) else set(asset_types)
         lower = upper = 0.0
         for asset_type in types:
-            installed = [
-                asset
-                for asset in self.assets(asset_type, microgrid_id=microgrid_id)
-                if asset.is_installed(at)
-            ]
-            if not installed and asset_type in microgrid.ctype:
+            # The site has this type but no ratings for it: zero would claim that it
+            # has no power, when the power is unknown.
+            if asset_type in microgrid.ctype and not self.assets(
+                asset_type, microgrid_id=microgrid_id
+            ):
                 return None
-            for asset in installed:
+            for asset in self.assets(asset_type, microgrid_id=microgrid_id, at=at):
                 if not asset.rated_power:
                     return None
                 rated = asset.rated_power
