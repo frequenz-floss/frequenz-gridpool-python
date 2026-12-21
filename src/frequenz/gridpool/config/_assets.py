@@ -157,10 +157,13 @@ class AssetsConfig:
             microgrid_id: The microgrid whose assets to get.
             at: Instant the assets must be installed at, and the relation of
                 their market location, if any, must apply at; `None` to ignore
-                both.
+                both. Must have a fixed UTC offset, such as `timezone.utc`.
 
         Returns:
             The entries, empty if there are none.
+
+        Raises:
+            ValueError: If `at` has no fixed UTC offset.
         """
         assets: list[PVConfig | WindConfig | BatteryConfig] = []
         microgrid = self.microgrids.get(microgrid_id)
@@ -205,7 +208,8 @@ class AssetsConfig:
                 all.
 
         Raises:
-            ValueError: If `metric` is not supported.
+            ValueError: If `metric` is not supported or `at` has no fixed UTC
+                offset.
         """
         if metric != Metric.AC_POWER_ACTIVE:
             raise ValueError(f"Unsupported metric: {metric.name}")
@@ -217,13 +221,16 @@ class AssetsConfig:
         types = {asset_types} if isinstance(asset_types, str) else set(asset_types)
         lower = upper = 0.0
         for asset_type in types:
+            assets = self.assets(asset_type, microgrid_id=microgrid_id, at=at)
             # The site has this type but no ratings for it: zero would claim that it
             # has no power, when the power is unknown.
-            if asset_type in microgrid.ctype and not self.assets(
-                asset_type, microgrid_id=microgrid_id
+            if (
+                not assets
+                and asset_type in microgrid.ctype
+                and not self.assets(asset_type, microgrid_id=microgrid_id)
             ):
                 return None
-            for asset in self.assets(asset_type, microgrid_id=microgrid_id, at=at):
+            for asset in assets:
                 if not asset.rated_power:
                     return None
                 rated = asset.rated_power
