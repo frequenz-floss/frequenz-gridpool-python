@@ -221,13 +221,16 @@ class AssetsConfig:
         types = {asset_types} if isinstance(asset_types, str) else set(asset_types)
         lower = upper = 0.0
         for asset_type in types:
+            assets = self.assets(asset_type, microgrid_id=microgrid_id, at=at)
             # The site has this type but no ratings for it: zero would claim that it
             # has no power, when the power is unknown.
-            if asset_type in microgrid.ctype and not self.assets(
-                asset_type, microgrid_id=microgrid_id
+            if (
+                not assets
+                and asset_type in microgrid.ctype
+                and not self.assets(asset_type, microgrid_id=microgrid_id)
             ):
                 return None
-            for asset in self.assets(asset_type, microgrid_id=microgrid_id, at=at):
+            for asset in assets:
                 if not asset.rated_power:
                     return None
                 rated = asset.rated_power
